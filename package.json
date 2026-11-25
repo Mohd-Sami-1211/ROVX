@@ -16,6 +16,7 @@
     "test": "node --test tests/*.test.js",
     "test:next": "node scripts/check-next-runtime.mjs",
     "db:migrate:local": "node scripts/migrate-local.mjs",
+    "db:migrate:d1": "node scripts/migrate-d1.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate"
   },

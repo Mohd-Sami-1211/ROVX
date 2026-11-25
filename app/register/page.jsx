@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, ArrowLeft, Check, X, Menu, Mountain } from "lucide-react";
+import { ArrowUpRight, ArrowLeft, Check, X, Menu } from "lucide-react";
 import RegistrationForm from "../../components/registration-form";
 import "../globals.css";
 
@@ -34,18 +34,18 @@ export default function RegisterPage() {
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    document.body.style.overflow = mobileOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
-  }, [mobileOpen]);
-
   return (
     <>
       <a href="#main" className="skip-link">Skip to content</a>
       <div className="site-atmosphere" aria-hidden="true" />
 
       {/* ── Header ── */}
-      <header className="site-header">
+      <header className="site-header" onKeyDown={event => {
+        if (event.key === "Escape" && mobileOpen) {
+          setMobileOpen(false);
+          event.currentTarget.querySelector(".menu-button").focus();
+        }
+      }}>
         <div className="header-inner">
           <RovxLogo />
           <nav className="desktop-nav" aria-label="Main navigation">
@@ -89,14 +89,9 @@ export default function RegisterPage() {
               <h2>Don't just<br />watch the <em>wild.</em><br />Be part of it.</h2>
               <p>You bring the machine.<br />We'll bring the moment.</p>
               <div className="registration-points">
-                <span><Check size={15} /> 13 December 2026 · Bhaderwah</span>
+                <span><Check size={15} /> 13 December 2026 · Jai Valley, Bhaderwah</span>
                 <span><Check size={15} /> Two complimentary nights of stay</span>
-                <span><Check size={15} /> Driver &amp; vehicle review by the organizers</span>
-              </div>
-              <div className="entry-note">
-                <span className="micro-label">ENTRY FEE</span>
-                <strong>₹3,500</strong>
-                <p>Fee collected only after organizer confirmation. No payment is taken through this form.</p>
+                <span><Check size={15} /> Participant &amp; vehicle review by the organizers</span>
               </div>
               <div className="reg-page-back">
                 <a href="/" className="underlined-link">
@@ -115,7 +110,7 @@ export default function RegisterPage() {
           <div className="reg-footer-inner">
             <RovxLogo />
             <span className="footer-bda">
-              Presented by <Bagspackgo /> in collaboration with <strong>Bhaderwah Development Authority</strong>
+              Presented by <Bagspackgo /> in collaboration with <strong>Bhaderwah Development Authority and Northstar Motorsports</strong>
             </span>
             <span className="micro-label">© 2026 ROVX. A bagspackgo event.</span>
           </div>

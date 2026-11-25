@@ -6,6 +6,8 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 import { migrateLocalDatabase } from "../db/migrate-local.js";
+import { MAX_UPLOAD_BYTES } from "../lib/registration-fields.js";
+import { photoBytes, proofBytes, registrationBody } from "../tests/helpers/registration-fixture.js";
 
 const scratchRoot = resolve("work/runtime-checks");
 mkdirSync(scratchRoot, { recursive: true });
@@ -27,8 +29,14 @@ child.stdout.on("data", (chunk) => { logs += chunk.toString(); });
 child.stderr.on("data", (chunk) => { logs += chunk.toString(); });
 let exited = false;
 const closed = new Promise((resolve) => child.once("close", () => { exited = true; resolve(); }));
-const post = (body) => fetch(`${origin}/api/registrations`, {
-  method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
+const fullProof = Buffer.alloc(MAX_UPLOAD_BYTES, 0x20);
+const fullPhoto = Buffer.alloc(MAX_UPLOAD_BYTES, 0x20);
+proofBytes.copy(fullProof);
+photoBytes.copy(fullPhoto);
+const identityProof = new File([fullProof], "proof.pdf", { type: "application/pdf" });
+const vehiclePhoto = new File([fullPhoto], "vehicle.png", { type: "image/png" });
+const post = (application, uploads = { vehiclePhoto, identityProof }) => fetch(`${origin}/api/registrations`, {
+  method: "POST", headers: { origin }, body: registrationBody(application, uploads), signal: AbortSignal.timeout(10000),
 });
 
 try {
@@ -43,8 +51,8 @@ try {
   assert.ok(ready, `Native Next server did not become ready.\n${logs.slice(-3000)}`);
   const payload = {
     fullName: "Runtime Test Driver", email: "runtime-check@example.test", phone: "+919000000002", city: "Bhaderwah",
-    vehicleMake: "Test", vehicleModel: "Test vehicle", vehicleYear: 2024, driveType: "4x4",
-    experience: "enthusiast", consent: true, idempotencyKey: crypto.randomUUID(),
+    vehicleMake: "Test", vehicleModel: "Test vehicle", vehicleYear: 2024, vehicleCategory: "2-wheeler", vehicleNumber: "jk02 ab 1234",
+    experience: "enthusiast", consent: true, optingForStay: true, idempotencyKey: crypto.randomUUID(),
   };
   const created = await post(payload);
   assert.equal(created.status, 201, await created.clone().text());
@@ -54,11 +62,21 @@ try {
   assert.equal((await retry.json()).reference, receipt.reference);
   assert.equal((await post({ ...payload, city: "Jammu" })).status, 409);
   assert.equal((await post({ ...payload, consent: false })).status, 400);
+  assert.equal((await post(payload, { identityProof: null })).status, 400);
   assert.equal((await fetch(`${origin}/api/registrations`)).status, 405);
   const db = new DatabaseSync(databasePath);
-  try { assert.equal(db.prepare("SELECT COUNT(*) AS total FROM registrations").get().total, 1); }
+  try {
+    const rows = db.prepare("SELECT vehicle_category, vehicle_number, opting_for_stay FROM registrations").all();
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].vehicle_category, "2-wheeler");
+    assert.equal(rows[0].vehicle_number, "JK02 AB 1234");
+    assert.equal(rows[0].opting_for_stay, 1);
+    const parts = db.prepare("SELECT data FROM registration_attachment_parts WHERE kind = ? ORDER BY part");
+    assert.deepEqual(Buffer.concat(parts.all("identity_proof").map(row => row.data)), fullProof);
+    assert.deepEqual(Buffer.concat(parts.all("vehicle_photo").map(row => row.data)), fullPhoto);
+  }
   finally { db.close(); }
-  console.log("Native Next runtime passed: page 200, application 201, replay 200, conflict 409, invalid 400, private GET 405, one durable SQLite record.");
+  console.log("Native Next runtime passed: two 2 MB attachments, vehicle number, replay, conflict, validation, and private GET.");
 } finally {
   if (!exited) child.kill();
   await Promise.race([closed, delay(5000)]);

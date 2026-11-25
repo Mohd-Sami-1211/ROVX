@@ -53,9 +53,6 @@ export default defineConfig(async ({ command }) => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
-    resolve: {
-      alias: { "@rovx/registration-store": fileURLToPath(new URL("./lib/registration-store.d1.js", import.meta.url)) },
-    },
     server: {
       ...(managedLinux
         ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] }
@@ -66,6 +63,18 @@ export default defineConfig(async ({ command }) => {
     },
     plugins: [
       vinext(),
+      {
+        name: "rovx-registration-storage",
+        config: {
+          // Vinext imports the native alias from next.config.mjs before this hook.
+          order: "post",
+          handler: () => ({
+            resolve: {
+              alias: { "@rovx/registration-store": fileURLToPath(new URL("./lib/registration-store.d1.js", import.meta.url)) },
+            },
+          }),
+        },
+      },
       sites({ mockAuth: !managedLinux }),
       connectorPreview(),
       cloudflare({

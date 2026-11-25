@@ -1,9 +1,15 @@
 import { getRegistrationStore } from "@rovx/registration-store";
 import { createRegistrationHandler } from "../../../lib/registration.js";
+import { scheduleRegistrationEmails } from "../../../lib/registration-email.js";
 
 export const dynamic = "force-dynamic";
 
-export const POST = createRegistrationHandler(getRegistrationStore);
+export const POST = createRegistrationHandler(getRegistrationStore, {
+  onSaved: reference => {
+    try { scheduleRegistrationEmails(getRegistrationStore, reference); }
+    catch { /* The durable email remains available for retry in the dashboard. */ }
+  },
+});
 
 // Participant information is intentionally unavailable through public read APIs.
 export function GET() {

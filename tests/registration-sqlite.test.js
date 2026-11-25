@@ -6,17 +6,18 @@ import test from "node:test";
 import { migrateLocalDatabase } from "../db/migrate-local.js";
 import { openRegistrationStore } from "../lib/registration-store.node.js";
 import { createRegistrationHandler } from "../lib/registration.js";
+import { proofBytes, registrationBody } from "./helpers/registration-fixture.js";
 
 const scratchRoot = resolve("work/test-databases");
 mkdirSync(scratchRoot, { recursive: true });
 const application = () => ({
   fullName: "Test Driver", email: "test-driver@example.test", phone: "+919000000001", city: "Bhaderwah",
-  vehicleMake: "Test make", vehicleModel: "Test vehicle", vehicleYear: 2024, driveType: "4x4",
+  vehicleMake: "Test make", vehicleModel: "Test vehicle", vehicleYear: 2024, vehicleCategory: "4-wheeler-4x2", vehicleNumber: "JK02 AB 1234",
   experience: "enthusiast", consent: true, idempotencyKey: crypto.randomUUID(),
 });
 const request = (data) => new Request("http://localhost:3000/api/registrations", {
-  method: "POST", headers: { origin: "http://localhost:3000", "content-type": "application/json" },
-  body: JSON.stringify(data),
+  method: "POST", headers: { origin: "http://localhost:3000" },
+  body: registrationBody(data),
 });
 
 function fixture(t) {
@@ -38,7 +39,7 @@ function fixture(t) {
 
 test("real SQLite migrations are repeatable and registrations survive closing and reopening the database", async (t) => {
   const f = fixture(t);
-  assert.equal(migrateLocalDatabase(f.filename), 1);
+  assert.equal(migrateLocalDatabase(f.filename), 4);
   assert.equal(migrateLocalDatabase(f.filename), 0);
   const payload = application();
   const firstStore = f.open();
@@ -52,11 +53,22 @@ test("real SQLite migrations are repeatable and registrations survive closing an
   assert.equal(retry.status, 200);
   assert.equal((await retry.json()).reference, receipt.reference);
   assert.equal((await handle(request({ ...payload, vehicleModel: "Changed" }))).status, 409);
-  const rows = f.inspect("SELECT reference, status, consent FROM registrations");
+  const rows = f.inspect("SELECT reference, status, consent, drive_type, vehicle_category, vehicle_number, opting_for_stay, identity_proof_type, vehicle_photo_type FROM registrations");
   assert.equal(rows.length, 1);
   assert.equal(rows[0].reference, receipt.reference);
   assert.equal(rows[0].status, "application_received");
   assert.equal(rows[0].consent, 1);
+  assert.equal(rows[0].drive_type, "2WD");
+  assert.equal(rows[0].vehicle_category, "4-wheeler-4x2");
+  assert.equal(rows[0].vehicle_number, "JK02 AB 1234");
+  assert.equal(rows[0].opting_for_stay, 0);
+  assert.equal(rows[0].identity_proof_type, "application/pdf");
+  assert.equal(rows[0].vehicle_photo_type, null);
+  const parts = f.inspect("SELECT kind, part, data FROM registration_attachment_parts");
+  assert.equal(parts.length, 1);
+  assert.equal(parts[0].kind, "identity_proof");
+  assert.equal(parts[0].part, 0);
+  assert.deepEqual(Buffer.from(parts[0].data), proofBytes);
 });
 
 test("independent database connections enforce idempotency under concurrent handler submissions", async (t) => {
@@ -73,6 +85,38 @@ test("independent database connections enforce idempotency under concurrent hand
   const receipts = await Promise.all(responses.map((response) => response.json()));
   assert.equal(receipts[0].reference, receipts[1].reference);
   assert.equal(f.inspect("SELECT COUNT(*) AS total FROM registrations")[0].total, 1);
+  assert.equal(f.inspect("SELECT COUNT(*) AS total FROM registration_attachment_parts")[0].total, 1);
+  assert.equal(f.inspect("SELECT COUNT(*) AS total FROM registration_emails")[0].total, 1);
+});
+
+test("review, decisions, and email claims preserve receipts and avoid duplicate or stale sends", async (t) => {
+  const f = fixture(t);
+  migrateLocalDatabase(f.filename);
+  const store = f.open();
+  const handle = createRegistrationHandler(() => store);
+  const payload = application();
+  assert.equal((await handle(request(payload))).status, 201);
+  const [row] = await store.admin.listApplications();
+  assert.equal(row.decision, "pending");
+  assert.equal(row.reviewedAt, null);
+  assert.deepEqual(Buffer.from((await store.admin.getAttachment(row.id, "identity_proof")).parts[0]), proofBytes);
+  assert.ok((await store.admin.setReviewed(row.id, true)).reviewedAt);
+  assert.equal((await store.admin.setDecision(row.id, "waitlisted", 0)).decisionVersion, 1);
+  assert.equal((await store.admin.listEmails()).length, 1);
+  assert.equal(await store.admin.setDecision(row.id, "accepted", 0), undefined);
+  assert.equal((await store.admin.setDecision(row.id, "accepted", 1)).decisionVersion, 2);
+  assert.equal((await store.admin.setDecision(row.id, "accepted", 2)).decisionVersion, 2);
+  assert.equal((await store.admin.setDecision(row.id, "rejected", 2)).decisionVersion, 3);
+  assert.equal((await store.admin.listEmails()).length, 3);
+  const pending = await store.admin.pendingEmails(row.reference, 10);
+  assert.deepEqual(pending.map(email => email.kind).sort(), ["receipt", "rejected"]);
+  const rejected = pending.find(email => email.kind === "rejected");
+  assert.ok(await store.admin.claimEmail(rejected.id, "first"));
+  assert.equal(await store.admin.claimEmail(rejected.id, "second"), undefined);
+  await store.admin.finishEmail(rejected.id, "first", null);
+  assert.equal((await store.admin.pendingEmails(row.reference, 10)).length, 1);
+  assert.equal((await handle(request(payload))).status, 200);
+  assert.equal((await store.admin.listEmails()).length, 3);
 });
 
 test("SQLite rate limiting increments atomically and removes expired buckets", (t) => {
