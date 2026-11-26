@@ -5,13 +5,13 @@ import ParticipantPrivacyNotice from "../components/participant-privacy-notice";
 import CourseMap from "../components/course-map";
 import { FeaturedSponsors, SponsorBand, SponsorDialog } from "../components/sponsor-showcase";
 
-const PASSES = "https://www.bagspackgo.com/user/events";
+const PASSES = "https://www.bagspackgo.com/user/events/eventdetails/6b06c31d7c863a3a65739c29";
 const questions = [
   ["When and where is the first edition?", "ROVX–Bhaderwah 26 takes place on 13 December 2026 at Jai Valley, Bhaderwah, Jammu and Kashmir. Reporting times and the detailed schedule will be announced here."],
   ["Who can apply to race?", "Drivers and riders can apply in one of three vehicle categories: 2 Wheeler, 4 Wheeler 4x2, or 4 Wheeler 4x4. The organizing team will review applications and publish eligibility requirements and the technical rulebook before confirming entries."],
   ["What is the race format and prize pool?", "Race about 2 km off-road to the flag booth, collect a flag, and return to the starting point. The result is based on total elapsed time plus any penalties. The prize pool will be announced here."],
   ["Does applying confirm my race entry?", "Your application is the first step. You'll receive a reference on screen once it has been saved. The organizers will review your details and contact you with the next steps. No payment is collected in this form; the registration fee is to be announced."],
-  ["Where do I get audience passes?", "Audience passes are handled by bagspackgo. Follow Get audience passes to its events page to check availability."]
+  ["Where do I get audience passes?", "Select Get audience passes to check availability for ROVX on bagspackgo."]
 ];
 function Bagspackgo({ className = "" }) {
   return <a className={"bpg-logo "+className} href="https://www.bagspackgo.com" target="_blank" rel="noreferrer" aria-label="Visit bagspackgo"><img src="/media/bagspackgo-logo.svg" alt="bagspackgo" width="150" height="40" /></a>;
@@ -98,6 +98,8 @@ export default function Home(){
       <div><Flag size={18}/><span>THE OCCASION<strong>Edition 001</strong></span></div>
     </div>
 
+    <FeaturedSponsors sponsors={mainSponsors} onSelect={setSelectedSponsor}/>
+
     <section id="event" className="event-section section container">
       <div className="event-story reveal"><SectionLabel number="01">A DIFFERENT BREED</SectionLabel><h2>Leave ordinary<br/>in the <em>dust.</em></h2><p className="lead">Some roads are worth leaving.</p><p>ROVX brings its first-ever edition to Bhaderwah. An off-road motorsport race for cars and motorcycles, set against the raw beauty of the mountains.</p><p>For those who build their machines with purpose. Who choose the harder line. Who feel most alive beyond the asphalt.</p><a href="/register#participant-registration" className="underlined-link">Your next story starts here <ArrowUpRight size={16}/></a></div>
       <div className="event-visual reveal"><EditorialImage src="/media/rally-campaign-v2.webp" alt="A modified black rally coupe driving through crimson-lit mountain gravel"/><span className="corner-cross top-left">+</span><span className="corner-cross bottom-right">+</span><div className="image-caption"><span>ROVX / THE OFFROAD SPIRIT</span><span>01 — 26</span></div><div className="image-tag"><span className="red-dot"/> MADE FOR THE ONES WHO DARE.</div></div>
@@ -138,7 +140,6 @@ export default function Home(){
           </div>
         </div>
       </div>
-      <FeaturedSponsors sponsors={mainSponsors} onSelect={setSelectedSponsor}/>
       {sponsors.length === 0 && <div className="sponsor-announcement reveal"><span className="micro-label">OUR SPONSORS</span><div><span className="red-dot"/><p>The lineup is coming together.</p></div><span className="coming-label">ANNOUNCING SOON <ArrowUpRight size={13}/></span></div>}
     </section>
 

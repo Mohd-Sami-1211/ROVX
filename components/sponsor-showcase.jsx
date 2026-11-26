@@ -32,12 +32,12 @@ export function SponsorBand({ sponsors, onSelect, detailsOpen }) {
 
 export function FeaturedSponsors({ sponsors, onSelect }) {
   if (!sponsors.length) return null;
-  return <div className="featured-sponsors">
+  return <section className="featured-sponsors container" aria-label="Main sponsors">
     {sponsors.map(sponsor => <button type="button" className="featured-sponsor" key={sponsor.id} onClick={() => onSelect(sponsor)}>
       <span className="featured-sponsor-title">{sponsor.heading}</span><Logo sponsor={sponsor}/>
       <span className="featured-sponsor-name">{sponsor.name}<ArrowUpRight size={18}/></span>
     </button>)}
-  </div>;
+  </section>;
 }
 
 const marks = {
